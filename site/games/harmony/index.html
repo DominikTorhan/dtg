@@ -7,58 +7,53 @@
   <link rel="stylesheet" href="../../style.css">
   <script src="../../gate.js"></script>
   <style>
-    :root { --t: #5ad17a; --pd: #f2b84b; --d: #e5604f; }
-    .options { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    :root { --t: #5ad17a; --pd: #f2b84b; --d: #e5604f; --ink: #e8e8ee; --staff: #c9cbd6; }
+    .options { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     .seg { display: inline-flex; border-radius: var(--radius); overflow: hidden; }
     .seg button { border-radius: 0; background: var(--panel); color: var(--muted); padding: 6px 12px; }
     .seg button[aria-pressed="true"] { background: var(--accent); color: #0b0d10; }
-    .keyname { color: var(--muted); }
-    .keyname b { color: var(--fg); }
+    .info { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; color: var(--muted); margin-bottom: 10px; }
+    .info b { color: var(--fg); }
 
-    /* Score: column 1 is clef + key signature, then one column per bar. */
-    .score {
-      --n: 8;
-      display: grid;
-      grid-template-columns: 62px repeat(var(--n), minmax(0, 1fr));
-      background: var(--panel);
-      border-radius: var(--radius);
-      padding: 10px 8px 8px;
-      user-select: none;
-      -webkit-user-select: none;
-    }
+    /* One "system" per row of bars: column 1 holds clefs + key signature. */
+    .score { background: var(--panel); border-radius: var(--radius); padding: 10px 8px 8px; user-select: none; -webkit-user-select: none; }
+    .system { display: grid; grid-template-columns: 62px repeat(var(--bars), minmax(0, 1fr)); }
+    .system + .system { margin-top: 14px; }
     .staff {
       position: relative;
       height: 76px;
-      /* Five lines, 12px apart; bottom line (E4) at y = 62, top (F5) at 14. */
-      --line: linear-gradient(#c9cbd6, #c9cbd6);
+      /* Five lines 12px apart: y = 14, 26, 38, 50, 62. */
+      --line: linear-gradient(var(--staff), var(--staff));
       background:
         var(--line) 0 14px / 100% 1px no-repeat, var(--line) 0 26px / 100% 1px no-repeat,
         var(--line) 0 38px / 100% 1px no-repeat, var(--line) 0 50px / 100% 1px no-repeat,
         var(--line) 0 62px / 100% 1px no-repeat;
     }
-    .staff.bar::after { content: ""; position: absolute; right: 0; top: 14px; height: 49px; width: 1px; background: #c9cbd6; }
-    .staff.bar.last::after { width: 4px; border-left: 1px solid #c9cbd6; background: none; border-right: 2px solid #c9cbd6; box-sizing: border-box; }
+    .staff.bar::after { content: ""; position: absolute; right: 0; top: 14px; height: 49px; width: 1px; background: var(--staff); }
+    .staff.bar.last::after { width: 4px; border-left: 1px solid var(--staff); background: none; border-right: 2px solid var(--staff); box-sizing: border-box; }
     .staff.bar.playing { background-color: rgba(90, 209, 122, 0.14); }
-    .clef { position: absolute; left: 0; top: 6px; font-size: 46px; line-height: 1; color: #e8e8ee; }
-    .acc { position: absolute; font-size: 15px; line-height: 1; color: #e8e8ee; transform: translateY(-45%); }
+    .clef { position: absolute; left: 0; top: 6px; font-size: 46px; line-height: 1; color: var(--ink); }
+    .clef.f { top: 4px; font-size: 40px; }
+    .acc { position: absolute; font-size: 15px; line-height: 1; color: var(--ink); transform: translateY(-45%); }
     .head {
       position: absolute;
       left: 50%;
       width: 14px;
       height: 10px;
-      margin-left: -7px;
-      margin-top: -5px;
+      margin: -5px 0 0 -7px;
       border-radius: 50%;
-      background: #e8e8ee;
+      background: var(--ink);
       transform: rotate(-20deg);
     }
-    .notename { text-align: center; font-size: 0.8rem; color: var(--muted); padding-top: 2px; }
+    .head.user { background: #9fc7ff; }
+    .nacc { position: absolute; font-size: 14px; line-height: 1; color: var(--ink); transform: translate(-21px, -50%); left: 50%; }
+    .notename { text-align: center; font-size: 0.78rem; color: var(--muted); padding: 1px 0 3px; }
 
     .slot {
       position: relative;
       margin: 6px 2px 0;
-      padding: 6px 0 4px;
-      min-height: 54px;
+      padding: 5px 0 6px;
+      min-height: 56px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -69,18 +64,22 @@
       border: 2px solid transparent;
       border-radius: 8px;
       line-height: 1.1;
-      overflow: visible;
     }
-    .slot .rn { font-size: 1.05rem; font-weight: 700; font-family: Georgia, "Times New Roman", serif; }
-    .slot .cn { font-size: 0.7rem; color: var(--muted); }
-    .slot .role { font-size: 0.65rem; color: var(--muted); }
+    .rn { font-size: 1.05rem; font-weight: 700; font-family: Georgia, "Times New Roman", serif; white-space: nowrap; }
+    .fig { display: inline-flex; flex-direction: column; font-size: 0.58em; line-height: 0.95; vertical-align: 0.35em; margin-left: 1px; }
+    .fig1 { font-size: 0.62em; margin-left: 1px; }
+    .slot .cn, .slot .sub { font-size: 0.68rem; color: var(--muted); white-space: nowrap; }
+    .slot .clue { font-size: 0.7rem; font-weight: 700; }
     .slot.sel { border-color: var(--fg); }
     .slot.given { background: transparent; border-color: #3d4356; cursor: default; }
     .slot.given .rn { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--muted); }
     .slot.err { border-color: var(--danger); background: rgba(229, 96, 79, 0.18); }
+    .slot.hinted { animation: pulse 0.9s ease-in-out 3; }
+    @keyframes pulse { 50% { background: rgba(242, 184, 75, 0.35); } }
     .slot.f-T { box-shadow: inset 0 -4px 0 var(--t); }
     .slot.f-PD { box-shadow: inset 0 -4px 0 var(--pd); }
     .slot.f-D { box-shadow: inset 0 -4px 0 var(--d); }
+    .c-T { color: var(--t); } .c-PD { color: var(--pd); } .c-D { color: var(--d); }
     .slot.link-err::after {
       content: "✕";
       position: absolute;
@@ -98,13 +97,14 @@
       text-align: center;
     }
     .score.solved .slot { border-color: transparent; }
-    .score.solved .slot.sel { border-color: var(--accent); }
 
     .status { text-align: center; min-height: 3em; margin: 10px 0 0; }
     .status.bad { color: #f19a8e; }
+    .hintbox { margin: 8px 0 10px; padding: 10px 12px; border-left: 3px solid var(--accent-2); background: var(--panel); border-radius: 6px; font-size: 0.92rem; white-space: pre-line; }
+    .hintbox[hidden] { display: none; }
 
-    .palette { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
-    .palette button {
+    .palette { display: grid; grid-template-columns: repeat(var(--chords, 7), minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+    .palette button, .invs button {
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -112,17 +112,20 @@
       padding: 8px 2px 6px;
       background: var(--panel);
       color: var(--fg);
-      border-top: 4px solid var(--muted);
       line-height: 1.1;
     }
+    .palette button { border-top: 4px solid var(--muted); }
     .palette button.f-T { border-top-color: var(--t); }
     .palette button.f-PD { border-top-color: var(--pd); }
     .palette button.f-D { border-top-color: var(--d); }
-    .palette .rn { font-size: 1.1rem; font-weight: 700; font-family: Georgia, "Times New Roman", serif; }
+    .palette button[aria-pressed="true"], .invs button[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offset: -2px; }
     .palette .cn { font-size: 0.75rem; color: var(--muted); }
-    .palette .tn { font-size: 0.7rem; color: var(--muted); white-space: nowrap; }
+    .palette .tn { font-size: 0.68rem; color: var(--muted); white-space: nowrap; }
     .palette .tn b { color: var(--accent-2); }
-    .palette button:disabled { opacity: 0.35; cursor: default; filter: none; }
+    .palette button:disabled, .invs button:disabled { opacity: 0.35; cursor: default; filter: none; }
+    .invs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+    .invs[hidden] { display: none; }
+    .invs .sub { font-size: 0.7rem; color: var(--muted); }
 
     .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
     .actions button.secondary { background: var(--panel); color: var(--fg); }
@@ -130,21 +133,22 @@
     .rules { margin-top: 18px; padding: 12px 14px; background: var(--panel); border-radius: var(--radius); font-size: 0.92rem; }
     .rules h2 { font-size: 1rem; margin: 0 0 6px; }
     .rules ol { margin: 0; padding-left: 20px; }
-    .rules li { margin: 3px 0; }
+    .rules li { margin: 4px 0; }
+    .rules ul { margin: 2px 0; padding-left: 18px; }
     .flow { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 6px 0 2px; font-family: Georgia, "Times New Roman", serif; }
     .flow .from { font-weight: 700; text-align: right; }
-    .t { color: var(--t); } .pd { color: var(--pd); } .d { color: var(--d); }
     details { margin-top: 16px; color: var(--muted); }
     summary { cursor: pointer; color: var(--fg); }
 
     @media (max-width: 420px) {
-      .score { grid-template-columns: 54px repeat(var(--n), minmax(0, 1fr)); padding: 8px 4px; }
+      .score { padding: 8px 4px; }
+      .system { grid-template-columns: 54px repeat(var(--bars), minmax(0, 1fr)); }
       .slot { margin: 6px 1px 0; }
-      .slot .rn { font-size: 0.9rem; }
-      .slot .cn, .slot .role { font-size: 0.6rem; }
-      .palette { gap: 3px; }
-      .palette .tn { font-size: 0.58rem; }
-      .palette .rn { font-size: 0.95rem; }
+      .rn { font-size: 0.9rem; }
+      .slot .cn, .slot .sub, .slot .clue { font-size: 0.58rem; }
+      .palette, .invs { gap: 3px; }
+      .palette .tn { font-size: 0.55rem; }
+      .palette .cn { font-size: 0.65rem; }
     }
   </style>
 </head>
@@ -163,45 +167,51 @@
         <button data-mode="daily" aria-pressed="true">Daily</button>
         <button data-mode="random" aria-pressed="false">Random</button>
       </div>
-      <span class="keyname">Key: <b id="key">C major</b></span>
+      <div class="seg" id="level" role="group" aria-label="Difficulty">
+        <button data-level="easy" aria-pressed="false">Easy</button>
+        <button data-level="medium" aria-pressed="true">Medium</button>
+        <button data-level="hard" aria-pressed="false">Hard</button>
+      </div>
+    </div>
+    <div class="info">
+      <span>Key: <b id="key">C major</b></span>
+      <span>Ending: <b id="cadence">Authentic cadence</b></span>
     </div>
 
-    <div class="score" id="score" aria-label="Melody and chords"></div>
+    <div class="score" id="score" aria-label="Melody, bass and chords"></div>
     <p class="status" id="status" role="status"></p>
+    <p class="hintbox" id="hintbox" hidden></p>
 
     <div class="palette" id="palette" aria-label="Chords"></div>
+    <div class="invs" id="invs" aria-label="Bass note (inversion)" hidden></div>
 
     <div class="actions">
       <button id="play">▶ Play</button>
+      <button class="secondary" id="hint">💡 Hint</button>
       <button class="secondary" id="undo">Undo</button>
       <button class="secondary" id="erase">Erase</button>
       <button class="secondary" id="clear">Clear</button>
+      <button id="share" hidden>Share result</button>
       <button id="new" hidden>New puzzle</button>
     </div>
 
-    <section class="rules">
-      <h2>Rules</h2>
-      <ol>
-        <li>Each chord must <b>contain the melody note</b> of its bar (as root, 3rd or 5th).</li>
-        <li>Start on <b>I</b>. End with the cadence <b>V → I</b>.</li>
-        <li>Chords move along the flow chart (no chord twice in a row):
-          <div class="flow" id="flow"></div>
-        </li>
-        <li><b>No consecutive octaves or fifths</b>: the bass plays each chord's root, so in two
-          neighbouring bars the melody can't be the root both times, nor the (perfect) 5th both times.</li>
-      </ol>
-    </section>
+    <section class="rules" id="rules" aria-label="Rules"></section>
 
     <details>
       <summary>How to play</summary>
-      <p>Tap a bar, then tap a chord below to write it in. Keys: ← → to move,
-        1–7 to choose a chord, Backspace to erase, P to play, Ctrl+Z to undo.</p>
-      <p>Outlined bars with an underlined chord are given. There is exactly one answer, and you can find it by
-        logic alone: each melody note fits only three chords, and the rules cut those down.</p>
-      <p>Colours show the chord's <b class="t">tonic</b>, <b class="pd">pre-dominant</b> or
-        <b class="d">dominant</b> function. Harmony flows tonic → pre-dominant → dominant → tonic.
-        Each chord button lists its notes, with the selected bar's melody note highlighted.</p>
-      <p>Press Play to hear your harmonization. The daily puzzle is the same for everyone and changes at midnight.</p>
+      <p>Tap a bar, then tap a chord below to write it in. On Hard, also pick which
+        chord note is in the bass. Keys: ← → move between bars, 1–9 choose a chord,
+        Q W E R set root position / 1st / 2nd / 3rd inversion, Backspace erases,
+        H gives a hint, P plays, Ctrl+Z undoes.</p>
+      <p>There is exactly one answer, and you can reach it by logic alone. Each melody note
+        fits only a few chords, and the rules cut those down. Clues: an outlined bar with an
+        underlined chord is given; a coloured <b class="c-T">T</b> / <b class="c-PD">PD</b> /
+        <b class="c-D">D</b> says the bar's function; a white bass note on the lower staff is fixed.</p>
+      <p>Colours show each chord's job: <b class="c-T">tonic</b> (home), <b class="c-PD">pre-dominant</b>
+        (moving away) and <b class="c-D">dominant</b> (tension that wants to go home).</p>
+      <p>Stuck? 💡 Hint explains one deduction step. Press Play to hear your harmony;
+        the finished piece plays when you solve it. The daily puzzles are the same for everyone
+        and change at midnight.</p>
     </details>
   </main>
   <script src="generator.js"></script>
