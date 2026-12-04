@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harmonize · DTG Games</title>
+  <link rel="stylesheet" href="../../style.css">
+  <script src="../../gate.js"></script>
+  <style>
+    :root { --t: #5ad17a; --pd: #f2b84b; --d: #e5604f; }
+    .options { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .seg { display: inline-flex; border-radius: var(--radius); overflow: hidden; }
+    .seg button { border-radius: 0; background: var(--panel); color: var(--muted); padding: 6px 12px; }
+    .seg button[aria-pressed="true"] { background: var(--accent); color: #0b0d10; }
+    .keyname { color: var(--muted); }
+    .keyname b { color: var(--fg); }
+
+    /* Score: column 1 is clef + key signature, then one column per bar. */
+    .score {
+      --n: 8;
+      display: grid;
+      grid-template-columns: 62px repeat(var(--n), minmax(0, 1fr));
+      background: var(--panel);
+      border-radius: var(--radius);
+      padding: 10px 8px 8px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .staff {
+      position: relative;
+      height: 76px;
+      /* Five lines, 12px apart; bottom line (E4) at y = 62, top (F5) at 14. */
+      --line: linear-gradient(#c9cbd6, #c9cbd6);
+      background:
+        var(--line) 0 14px / 100% 1px no-repeat, var(--line) 0 26px / 100% 1px no-repeat,
+        var(--line) 0 38px / 100% 1px no-repeat, var(--line) 0 50px / 100% 1px no-repeat,
+        var(--line) 0 62px / 100% 1px no-repeat;
+    }
+    .staff.bar::after { content: ""; position: absolute; right: 0; top: 14px; height: 49px; width: 1px; background: #c9cbd6; }
+    .staff.bar.last::after { width: 4px; border-left: 1px solid #c9cbd6; background: none; border-right: 2px solid #c9cbd6; box-sizing: border-box; }
+    .staff.bar.playing { background-color: rgba(90, 209, 122, 0.14); }
+    .clef { position: absolute; left: 0; top: 6px; font-size: 46px; line-height: 1; color: #e8e8ee; }
+    .acc { position: absolute; font-size: 15px; line-height: 1; color: #e8e8ee; transform: translateY(-45%); }
+    .head {
+      position: absolute;
+      left: 50%;
+      width: 14px;
+      height: 10px;
+      margin-left: -7px;
+      margin-top: -5px;
+      border-radius: 50%;
+      background: #e8e8ee;
+      transform: rotate(-20deg);
+    }
+    .notename { text-align: center; font-size: 0.8rem; color: var(--muted); padding-top: 2px; }
+
+    .slot {
+      position: relative;
+      margin: 6px 2px 0;
+      padding: 6px 0 4px;
+      min-height: 54px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      background: #262a36;
+      color: var(--fg);
+      border: 2px solid transparent;
+      border-radius: 8px;
+      line-height: 1.1;
+      overflow: visible;
+    }
+    .slot .rn { font-size: 1.05rem; font-weight: 700; font-family: Georgia, "Times New Roman", serif; }
+    .slot .cn { font-size: 0.7rem; color: var(--muted); }
+    .slot .role { font-size: 0.65rem; color: var(--muted); }
+    .slot.sel { border-color: var(--fg); }
+    .slot.given { background: transparent; border-color: #3d4356; cursor: default; }
+    .slot.given .rn { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--muted); }
+    .slot.err { border-color: var(--danger); background: rgba(229, 96, 79, 0.18); }
+    .slot.f-T { box-shadow: inset 0 -4px 0 var(--t); }
+    .slot.f-PD { box-shadow: inset 0 -4px 0 var(--pd); }
+    .slot.f-D { box-shadow: inset 0 -4px 0 var(--d); }
+    .slot.link-err::after {
+      content: "✕";
+      position: absolute;
+      right: -9px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 1;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--danger);
+      color: #fff;
+      font-size: 10px;
+      line-height: 16px;
+      text-align: center;
+    }
+    .score.solved .slot { border-color: transparent; }
+    .score.solved .slot.sel { border-color: var(--accent); }
+
+    .status { text-align: center; min-height: 3em; margin: 10px 0 0; }
+    .status.bad { color: #f19a8e; }
+
+    .palette { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+    .palette button {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 8px 2px 6px;
+      background: var(--panel);
+      color: var(--fg);
+      border-top: 4px solid var(--muted);
+      line-height: 1.1;
+    }
+    .palette button.f-T { border-top-color: var(--t); }
+    .palette button.f-PD { border-top-color: var(--pd); }
+    .palette button.f-D { border-top-color: var(--d); }
+    .palette .rn { font-size: 1.1rem; font-weight: 700; font-family: Georgia, "Times New Roman", serif; }
+    .palette .cn { font-size: 0.75rem; color: var(--muted); }
+    .palette .tn { font-size: 0.7rem; color: var(--muted); white-space: nowrap; }
+    .palette .tn b { color: var(--accent-2); }
+    .palette button:disabled { opacity: 0.35; cursor: default; filter: none; }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+    .actions button.secondary { background: var(--panel); color: var(--fg); }
+
+    .rules { margin-top: 18px; padding: 12px 14px; background: var(--panel); border-radius: var(--radius); font-size: 0.92rem; }
+    .rules h2 { font-size: 1rem; margin: 0 0 6px; }
+    .rules ol { margin: 0; padding-left: 20px; }
+    .rules li { margin: 3px 0; }
+    .flow { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 6px 0 2px; font-family: Georgia, "Times New Roman", serif; }
+    .flow .from { font-weight: 700; text-align: right; }
+    .t { color: var(--t); } .pd { color: var(--pd); } .d { color: var(--d); }
+    details { margin-top: 16px; color: var(--muted); }
+    summary { cursor: pointer; color: var(--fg); }
+
+    @media (max-width: 420px) {
+      .score { grid-template-columns: 54px repeat(var(--n), minmax(0, 1fr)); padding: 8px 4px; }
+      .slot { margin: 6px 1px 0; }
+      .slot .rn { font-size: 0.9rem; }
+      .slot .cn, .slot .role { font-size: 0.6rem; }
+      .palette { gap: 3px; }
+      .palette .tn { font-size: 0.58rem; }
+      .palette .rn { font-size: 0.95rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="topbar">
+      <a href="../../">&larr; All games</a>
+      <div class="hud">
+        <span>Time <b id="time">0:00</b></span>
+        <span>Best <b id="best">–</b></span>
+      </div>
+    </div>
+
+    <div class="options">
+      <div class="seg" id="mode" role="group" aria-label="Mode">
+        <button data-mode="daily" aria-pressed="true">Daily</button>
+        <button data-mode="random" aria-pressed="false">Random</button>
+      </div>
+      <span class="keyname">Key: <b id="key">C major</b></span>
+    </div>
+
+    <div class="score" id="score" aria-label="Melody and chords"></div>
+    <p class="status" id="status" role="status"></p>
+
+    <div class="palette" id="palette" aria-label="Chords"></div>
+
+    <div class="actions">
+      <button id="play">▶ Play</button>
+      <button class="secondary" id="undo">Undo</button>
+      <button class="secondary" id="erase">Erase</button>
+      <button class="secondary" id="clear">Clear</button>
+      <button id="new" hidden>New puzzle</button>
+    </div>
+
+    <section class="rules">
+      <h2>Rules</h2>
+      <ol>
+        <li>Each chord must <b>contain the melody note</b> of its bar (as root, 3rd or 5th).</li>
+        <li>Start on <b>I</b>. End with the cadence <b>V → I</b>.</li>
+        <li>Chords move along the flow chart (no chord twice in a row):
+          <div class="flow" id="flow"></div>
+        </li>
+        <li><b>No consecutive octaves or fifths</b>: the bass plays each chord's root, so in two
+          neighbouring bars the melody can't be the root both times, nor the (perfect) 5th both times.</li>
+      </ol>
+    </section>
+
+    <details>
+      <summary>How to play</summary>
+      <p>Tap a bar, then tap a chord below to write it in. Keys: ← → to move,
+        1–7 to choose a chord, Backspace to erase, P to play, Ctrl+Z to undo.</p>
+      <p>Outlined bars with an underlined chord are given. There is exactly one answer, and you can find it by
+        logic alone: each melody note fits only three chords, and the rules cut those down.</p>
+      <p>Colours show the chord's <b class="t">tonic</b>, <b class="pd">pre-dominant</b> or
+        <b class="d">dominant</b> function. Harmony flows tonic → pre-dominant → dominant → tonic.
+        Each chord button lists its notes, with the selected bar's melody note highlighted.</p>
+      <p>Press Play to hear your harmonization. The daily puzzle is the same for everyone and changes at midnight.</p>
+    </details>
+  </main>
+  <script src="generator.js"></script>
+  <script src="harmony.js"></script>
+</body>
+</html>
