@@ -2,7 +2,7 @@
   const { TOPPINGS, generate, chef: solveChef, evaluate, percent, masker, endpoints } = PizzaGen;
   const PREFIX = "dtg.pizza.";
   const TAU = Math.PI * 2;
-  const GAP = 0.035;        // how far slices pull apart, in pizza radii
+  const GAP = 0.03;         // width of the gap a cut leaves, in pizza radii
   const HANDLE_R = 1.08;    // where the cut handles sit, in pizza radii
   const HANDLE_PX = 12;
 
@@ -193,11 +193,22 @@
       const m = mask(it.x, it.y);
       if (!acc.has(m)) acc.set(m, { x: it.x, y: it.y, n: 1 });
     }
+    // Each cut pushes the two sides apart along its normal by GAP / 2 each.
+    // Slices on either side of a cut then differ by exactly GAP across it,
+    // so every cut shows as an even gap along its whole length.
+    const normals = cuts.map((cut) => {
+      const [px, py, qx, qy] = endpoints(cut);
+      const dx = qx - px, dy = qy - py, len = Math.hypot(dx, dy) || 1;
+      return [-dy / len, dx / len]; // points to the side whose mask bit is 1
+    });
     const out = new Map();
     for (const [m, a] of acc) {
-      const cx = a.x / a.n, cy = a.y / a.n, d = Math.hypot(cx, cy);
-      const k = cuts.length && d > 0.02 ? GAP / d : 0;
-      out.set(m, { cx, cy, ox: cx * k, oy: cy * k });
+      let ox = 0, oy = 0;
+      normals.forEach(([nx, ny], i) => {
+        const s = ((m >> i) & 1 ? 1 : -1) * GAP / 2;
+        ox += nx * s; oy += ny * s;
+      });
+      out.set(m, { cx: a.x / a.n, cy: a.y / a.n, ox, oy });
     }
     return { mask, slices: out };
   }
@@ -291,9 +302,17 @@
     });
   }
 
-  function dashedChord(cut, color, width) {
+  function dashedChord(cut, color, width, outline) {
     const [ax, ay, bx, by] = endpoints(cut);
     unitTransform();
+    if (outline) {
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.lineWidth = (width + 3) / R;
+      ctx.strokeStyle = outline;
+      ctx.stroke();
+    }
     ctx.beginPath();
     ctx.moveTo(ax, ay);
     ctx.lineTo(bx, by);
@@ -329,7 +348,7 @@
       drawTopping(ctx, it.type, it.x, it.y, it.rot);
     }
 
-    if (showChef && chef) chef.cuts.forEach((c) => dashedChord(c, "#f2b84b", 2.5));
+    if (showChef && chef) chef.cuts.forEach((c) => dashedChord(c, "#ff2d2d", 3.5, "rgba(20,8,8,0.85)"));
     if (cuts[selected]) dashedChord(cuts[selected], "rgba(255,255,255,0.7)", 1.5);
 
     if (drag && drag.kind === "new") {
