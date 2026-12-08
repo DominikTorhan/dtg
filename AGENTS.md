@@ -11,6 +11,10 @@
 - Each game is self-contained in `site/games/<name>/` and wrapped in an IIFE
   so games never share globals. Shared look goes in `site/style.css`.
 - `localStorage` access must be wrapped in try/catch (private mode can throw).
+- Every game page shows its version next to "All games"
+  (`<small class="version">vN</small>` in `site/games/<name>/index.html`).
+  Bump N by one in any commit that changes that game, so the owner can tell
+  whether a change has reached GitHub Pages.
 - Games should work with keyboard and touch, at phone width.
 
 ## Checking a change

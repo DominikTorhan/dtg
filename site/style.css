@@ -55,10 +55,12 @@ h1 { margin: 0 0 4px; font-size: 1.8rem; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   margin-bottom: 12px;
 }
 .topbar a { text-decoration: none; }
+.topbar .version { margin-left: 6px; color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 
 .hud {
   display: flex;
