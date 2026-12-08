@@ -52,7 +52,7 @@
 <body>
   <main>
     <div class="topbar">
-      <span><a href="../../">&larr; All games</a> <small class="version" title="Game version">v5</small></span>
+      <span><a href="../../">&larr; All games</a> <small class="version" title="Game version">v6</small></span>
       <div class="hud">
         <span>Score <b id="score">–</b></span>
         <span>Chef <b id="chef">?</b></span>
@@ -63,6 +63,10 @@
       <div class="seg" id="mode" role="group" aria-label="Mode">
         <button data-mode="daily" aria-pressed="true">Daily</button>
         <button data-mode="random" aria-pressed="false">Random</button>
+      </div>
+      <div class="seg" id="level" role="group" aria-label="Level">
+        <button data-level="easy" aria-pressed="true">Easy</button>
+        <button data-level="hard" aria-pressed="false">Hard</button>
       </div>
       <span class="goal"><b id="goal-slices">–</b> slices · <b id="goal-cuts">–</b> cuts</span>
     </div>
@@ -82,6 +86,7 @@
       <button class="secondary" id="undo">Undo</button>
       <button class="secondary" id="clear">Clear</button>
       <button class="secondary" id="show-chef" hidden>Show chef's cut</button>
+      <button class="secondary" id="edit-again" hidden>Edit again</button>
       <button id="share" hidden>Share</button>
       <button id="new" hidden>New pizza</button>
     </div>
@@ -91,7 +96,7 @@
       <summary>How to play</summary>
       <p>Your friends want slices that are worth the same. Each topping has a value:
         pepperoni 5, mushroom 3, olive 2, basil 1. Some pizzas also have pineapple (6)
-        or chicken (4). And once in a while a fly (−2) or a cockroach (−5) lands on
+        or chicken (4). And sometimes a fly (−2) or a cockroach (−5) lands on
         the pizza and drags its slice's value down. The toppings are not spread evenly;
         the list above the pizza shows what's on today's.</p>
       <p>Drag across the pizza to make a straight cut; it runs all the way through.
@@ -103,15 +108,19 @@
       <p>When you're happy, press <b>Finalize</b>. That locks your cut and scores it:
         the smallest slice as a percentage of the biggest one, so 100% means every
         slice is worth exactly the same. Then you can see the chef's score and cut,
-        and share your result. Each pizza can be finalized once.</p>
+        and share your result.</p>
       <p>Fine-tune a cut by dragging the numbered handles on its ends around the crust.
         Keyboard: <kbd>Enter</kbd> adds a cut, <kbd>1</kbd>–<kbd>4</kbd> pick one,
         <kbd>←</kbd> <kbd>→</kbd> turn it, <kbd>↑</kbd> <kbd>↓</kbd> slide it
         (hold <kbd>Shift</kbd> for bigger steps), <kbd>Delete</kbd> removes it.</p>
-      <p>The daily pizza is the same for everyone and changes at midnight.</p>
+      <p><b>Easy</b> is always 2 cuts into 4 slices with fewer, basic toppings.
+        <b>Hard</b> asks for more slices and brings pineapple, chicken and bugs much more often.</p>
+      <p>The daily pizzas (one Easy, one Hard) are the same for everyone and change at
+        midnight; each can be finalized once. In Random mode you can press
+        <b>Edit again</b> after finalizing to keep improving your cut.</p>
     </details>
   </main>
-  <script src="generator.js"></script>
-  <script src="pizza.js"></script>
+  <script src="generator.js?v=6"></script>
+  <script src="pizza.js?v=6"></script>
 </body>
 </html>

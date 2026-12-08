@@ -11,14 +11,19 @@
   const statusEl = $("status"), slicesEl = $("slices");
   const scoreEl = $("score"), chefEl = $("chef");
   const newBtn = $("new"), shareBtn = $("share"), chefBtn = $("show-chef"), shareBox = $("share-box");
+  const editBtn = $("edit-again");
   const finalizeBtn = $("finalize"), undoBtn = $("undo"), clearBtn = $("clear"), removeBtn = $("remove");
 
   function load(k) { try { return JSON.parse(localStorage.getItem(PREFIX + k)); } catch { return null; } }
   function save(k, v) { try { localStorage.setItem(PREFIX + k, JSON.stringify(v)); } catch { /* ignore */ } }
 
-  let prefs = load("prefs") || { mode: "daily", randomSeed: null };
+  let prefs = load("prefs") || {};
+  if (prefs.mode !== "random") prefs.mode = "daily";
+  if (prefs.level !== "hard") prefs.level = "easy";
+  if (!prefs.randomSeeds || typeof prefs.randomSeeds !== "object") prefs.randomSeeds = {};
   let puzzle, seed, cuts, history, selected, chef, showChef, result;
-  let done; // { cuts, pct } once the player has finalized this pizza
+  let done; // { cuts, pct } while this pizza is finalized
+  let seen; // { pct } once it has been finalized at least once: chef revealed
   let size = 0, R = 0, dpr = 1;
   let drag = null; // { kind: "new", from, to } | { kind: "handle", cut, end }
 
@@ -30,16 +35,19 @@
   // ---------- setup ----------
 
   function start(newRandom = false) {
-    if (prefs.mode === "daily") seed = `daily/${today()}`;
+    const level = prefs.level;
+    if (prefs.mode === "daily") seed = `daily/${level}/${today()}`;
     else {
-      if (newRandom || !prefs.randomSeed) prefs.randomSeed = `random/${Date.now()}`;
-      seed = prefs.randomSeed;
+      if (newRandom || !prefs.randomSeeds[level]) prefs.randomSeeds[level] = `random/${level}/${Date.now()}`;
+      seed = prefs.randomSeeds[level];
     }
     save("prefs", prefs);
-    puzzle = generate(seed);
+    puzzle = generate(seed, level);
     renderLegend();
     done = load("v2/done/" + seed);
     if (!done || !Array.isArray(done.cuts) || typeof done.pct !== "number") done = null;
+    seen = load("v2/seen/" + seed);
+    if (!seen || typeof seen.pct !== "number") seen = done ? { pct: done.pct } : null;
     const saved = done ? done.cuts : load("v2/cuts/" + seed);
     cuts = Array.isArray(saved) ? saved.filter((c) => c && isFinite(c.a) && isFinite(c.b)).slice(0, puzzle.cuts) : [];
     history = [];
@@ -53,6 +61,7 @@
     $("total").textContent = puzzle.total;
     $("each").textContent = Number.isInteger(each) ? each : each.toFixed(1);
     document.querySelectorAll("#mode button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === prefs.mode)));
+    document.querySelectorAll("#level button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.level === prefs.level)));
     newBtn.hidden = prefs.mode !== "random";
     chefEl.textContent = "…";
     update();
@@ -89,15 +98,18 @@
     const valid = cuts.length > 0 && result.pieces === puzzle.slices;
     if (!done) save("v2/cuts/" + seed, cuts);
 
-    // The score and the chef stay hidden until the cut is final.
-    scoreEl.textContent = done ? done.pct + "%" : "–";
-    chefEl.textContent = !done ? "?" : chef ? chef.percent + "%" : "…";
+    // The score and the chef stay hidden until the cut is final. In Random
+    // mode the player may reopen a finalized pizza; the chef stays revealed.
+    const shown = done || seen;
+    scoreEl.textContent = shown ? shown.pct + "%" : "–";
+    chefEl.textContent = !shown ? "?" : chef ? chef.percent + "%" : "…";
     finalizeBtn.hidden = !!done;
     finalizeBtn.disabled = !valid;
     undoBtn.hidden = clearBtn.hidden = !!done;
     removeBtn.hidden = !!done || !cuts[selected];
     removeBtn.textContent = cuts[selected] ? `Remove cut ${selected + 1}` : "Remove cut";
-    chefBtn.hidden = !done || !chef;
+    chefBtn.hidden = !shown || !chef;
+    editBtn.hidden = !done || prefs.mode !== "random";
     chefBtn.textContent = showChef ? "Hide chef's cut" : "Show chef's cut";
     shareBtn.hidden = !done;
     canvas.style.cursor = done ? "default" : "";
@@ -606,7 +618,9 @@
   finalizeBtn.addEventListener("click", () => {
     if (done || !cuts.length || result.pieces !== puzzle.slices) return;
     done = { cuts: cuts.map((c) => ({ ...c })), pct: percent(result) };
+    seen = { pct: done.pct };
     save("v2/done/" + seed, done);
+    save("v2/seen/" + seed, seen);
     selected = -1;
     update();
   });
@@ -632,7 +646,23 @@
     update();
   });
   chefBtn.addEventListener("click", () => { showChef = !showChef; update(); });
+  // Random mode only: unlock a finalized pizza to keep trying.
+  editBtn.addEventListener("click", () => {
+    if (!done || prefs.mode !== "random") return;
+    done = null;
+    save("v2/done/" + seed, null);
+    history = [];
+    selected = cuts.length - 1;
+    shareBox.hidden = true;
+    update();
+  });
   newBtn.addEventListener("click", () => start(true));
+  $("level").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || b.dataset.level === prefs.level) return;
+    prefs.level = b.dataset.level;
+    start();
+  });
   $("mode").addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b || b.dataset.mode === prefs.mode) return;
@@ -648,7 +678,7 @@
       return off <= 0.05 ? "🟩" : off <= 0.15 ? "🟨" : "🟥";
     }).join("");
     return [
-      `Cut the Pizza 🍕 ${prefs.mode === "daily" ? today() : "random"}`,
+      `Cut the Pizza 🍕 ${prefs.level === "hard" ? "Hard" : "Easy"} · ${prefs.mode === "daily" ? today() : "random"}`,
       `${puzzle.slices} slices · ${cuts.length} cuts`,
       `Score ${pct}%` + (chef ? ` · chef ${chef.percent}%` : ""),
       squares,

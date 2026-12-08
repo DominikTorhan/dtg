@@ -19,11 +19,23 @@ var PizzaGen = (() => {
     { name: "Cockroach", value: -5, r: 0.07 },
   ];
   const PINEAPPLE = 4, CHICKEN = 5, FLY = 6, COCKROACH = 7;
-  const OPTIONAL_CHANCE = 0.4; // each of pineapple and chicken
-  const BUG_CHANCE = 0.15;     // fly and/or cockroach
 
-  // [cuts, slices] the daily puzzle can ask for.
-  const SETUPS = [[2, 3], [2, 4], [3, 4], [3, 5], [3, 6], [3, 6], [4, 5], [4, 6]];
+  // Easy: always 2 cuts into 4 slices, fewer toppings, only the four basics.
+  // Hard: more cuts, pineapple and chicken most of the time, bugs often.
+  const LEVELS = {
+    easy: {
+      setups: [[2, 4]],
+      counts: (rnd) => [4 + Math.floor(rnd() * 3), 4 + Math.floor(rnd() * 3), 6 + Math.floor(rnd() * 3), 5 + Math.floor(rnd() * 3)],
+      optional: 0, bugs: 0,
+    },
+    hard: {
+      setups: [[3, 4], [3, 5], [3, 6], [3, 6], [4, 5], [4, 6]],
+      counts: (rnd) => [7 + Math.floor(rnd() * 5), 7 + Math.floor(rnd() * 5), 10 + Math.floor(rnd() * 7), 8 + Math.floor(rnd() * 6)],
+      optional: 0.7, // each of pineapple and chicken
+      bugs: 0.5,     // fly and/or cockroach
+    },
+  };
+
 
   function mulberry32(seed) {
     let a = seed >>> 0;
@@ -77,10 +89,11 @@ var PizzaGen = (() => {
 
   // Toppings come in clumps: each type gets one or two cluster centres and
   // most of its pieces land near them, so the pizza is never evenly covered.
-  function generate(seed) {
+  function generate(seed, level = "hard") {
+    const L = LEVELS[level] || LEVELS.hard;
     const rnd = mulberry32(hashString(seed));
-    const [cuts, slices] = SETUPS[Math.floor(rnd() * SETUPS.length)];
-    const counts = [7 + Math.floor(rnd() * 5), 7 + Math.floor(rnd() * 5), 10 + Math.floor(rnd() * 7), 8 + Math.floor(rnd() * 6)];
+    const [cuts, slices] = L.setups[Math.floor(rnd() * L.setups.length)];
+    const counts = L.counts(rnd);
     const items = [];
 
     counts.forEach((count, type) => place(rnd, items, type, count));
@@ -88,9 +101,9 @@ var PizzaGen = (() => {
     // Extras draw from their own stream, so the base toppings (and every
     // pizza made before extras existed) stay exactly where they were.
     const xr = mulberry32(hashString(seed + "/extras"));
-    if (xr() < OPTIONAL_CHANCE) place(xr, items, PINEAPPLE, 5 + Math.floor(xr() * 4));
-    if (xr() < OPTIONAL_CHANCE) place(xr, items, CHICKEN, 5 + Math.floor(xr() * 4));
-    if (xr() < BUG_CHANCE) {
+    if (xr() < L.optional) place(xr, items, PINEAPPLE, 5 + Math.floor(xr() * 4));
+    if (xr() < L.optional) place(xr, items, CHICKEN, 5 + Math.floor(xr() * 4));
+    if (xr() < L.bugs) {
       const roll = xr(); // flies, a cockroach, or both
       if (roll < 0.7) place(xr, items, FLY, 1 + Math.floor(xr() * 3));
       if (roll >= 0.4) place(xr, items, COCKROACH, 1 + Math.floor(xr() * 2));
@@ -105,7 +118,7 @@ var PizzaGen = (() => {
 
     const total = items.reduce((s, it) => s + TOPPINGS[it.type].value, 0);
     const types = [...new Set(items.map((it) => it.type))].sort((a, b) => a - b);
-    return { seed, cuts, slices, items, cheese, total, types };
+    return { seed, level, cuts, slices, items, cheese, total, types };
   }
 
   function endpoints(cut) {

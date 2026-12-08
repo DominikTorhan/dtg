@@ -14,7 +14,10 @@
 - Every game page shows its version next to "All games"
   (`<small class="version">vN</small>` in `site/games/<name>/index.html`).
   Bump N by one in any commit that changes that game, so the owner can tell
-  whether a change has reached GitHub Pages.
+  whether a change has reached GitHub Pages. Bump the `?v=N` on that page's
+  own `<script src="...js?v=N">` tags to match: Pages lets browsers cache
+  files for 10 minutes, and the new query string makes them fetch the new
+  scripts along with the new page.
 - Games should work with keyboard and touch, at phone width.
 
 ## Checking a change
