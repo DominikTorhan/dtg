@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cut the Pizza · DTG Games</title>
+  <link rel="stylesheet" href="../../style.css">
+  <script src="../../gate.js"></script>
+  <style>
+    .options { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .seg { display: inline-flex; border-radius: var(--radius); overflow: hidden; }
+    .seg button { border-radius: 0; background: var(--panel); color: var(--muted); padding: 6px 12px; }
+    .seg button[aria-pressed="true"] { background: var(--accent); color: #0b0d10; }
+    .goal { color: var(--muted); }
+    .goal b { color: var(--fg); }
+
+    .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin: 0 0 8px; padding: 0; list-style: none; color: var(--muted); font-size: 0.9rem; }
+    .legend li { display: flex; align-items: center; gap: 4px; }
+    .legend canvas { width: 26px; height: 26px; }
+    .legend b { color: var(--fg); }
+
+    .board { position: relative; width: 100%; max-width: 520px; margin: 0 auto; }
+    #pizza {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1;
+      touch-action: none;
+      cursor: crosshair;
+      border-radius: var(--radius);
+    }
+    #pizza:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .slices { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 30px; margin: 10px 0 0; padding: 0; list-style: none; }
+    .slices li { min-width: 36px; padding: 2px 8px; text-align: center; border-radius: 999px; background: var(--panel); font-variant-numeric: tabular-nums; }
+    .slices li.min { background: var(--danger); color: #0b0d10; }
+    .slices li.max { background: var(--accent-2); color: #0b0d10; }
+    .slices li.even { background: var(--accent); color: #0b0d10; }
+
+    .status { text-align: center; min-height: 1.5em; margin: 10px 0 0; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+    .actions button.secondary { background: var(--panel); color: var(--fg); }
+    .share-box { width: 100%; margin-top: 8px; font: inherit; background: var(--panel); color: var(--fg); border: 0; border-radius: var(--radius); padding: 8px; }
+    details { margin-top: 20px; color: var(--muted); }
+    summary { cursor: pointer; color: var(--fg); }
+    kbd { padding: 0 4px; border: 1px solid var(--muted); border-radius: 4px; font: inherit; font-size: 0.85em; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="topbar">
+      <a href="../../">&larr; All games</a>
+      <div class="hud">
+        <span>Fair <b id="score">–</b></span>
+        <span>Best <b id="best">–</b></span>
+        <span>Chef <b id="chef">…</b></span>
+      </div>
+    </div>
+
+    <div class="options">
+      <div class="seg" id="mode" role="group" aria-label="Mode">
+        <button data-mode="daily" aria-pressed="true">Daily</button>
+        <button data-mode="random" aria-pressed="false">Random</button>
+      </div>
+      <span class="goal"><b id="goal-slices">–</b> slices · <b id="goal-cuts">–</b> cuts</span>
+    </div>
+
+    <ul class="legend" id="legend" aria-label="Topping values"></ul>
+
+    <div class="board">
+      <canvas id="pizza" tabindex="0" aria-label="Pizza. Drag across it to cut."></canvas>
+    </div>
+    <ul class="slices" id="slices" aria-label="Slice values"></ul>
+    <p class="status" id="status" aria-live="polite"></p>
+
+    <div class="actions">
+      <button class="secondary" id="undo">Undo</button>
+      <button class="secondary" id="clear">Clear</button>
+      <button class="secondary" id="show-chef" hidden>Show chef's cut</button>
+      <button id="share" hidden>Share</button>
+      <button id="new" hidden>New pizza</button>
+    </div>
+    <textarea class="share-box" id="share-box" rows="5" readonly hidden></textarea>
+
+    <details>
+      <summary>How to play</summary>
+      <p>Your friends want slices that are worth the same. Each topping has a value:
+        pepperoni 5, mushroom 3, olive 2, basil 1. The toppings are not spread evenly.</p>
+      <p>Drag across the pizza to make a straight cut; it runs all the way through.
+        Make exactly the number of slices asked for, using at most the number of cuts given.
+        Where cuts cross you get more slices.</p>
+      <p>A topping belongs to the slice its centre sits in; the slices pull
+        slightly apart so you can see which is which. A slice with no toppings is worth 0.</p>
+      <p><b>Fair</b> is the smallest slice as a percentage of the biggest one. 100% means
+        every slice is worth exactly the same. Try to match or beat the chef.</p>
+      <p>Fine-tune a cut by dragging the numbered handles on its ends around the crust.
+        Keyboard: <kbd>Enter</kbd> adds a cut, <kbd>1</kbd>–<kbd>4</kbd> pick one,
+        <kbd>←</kbd> <kbd>→</kbd> turn it, <kbd>↑</kbd> <kbd>↓</kbd> slide it
+        (hold <kbd>Shift</kbd> for bigger steps), <kbd>Delete</kbd> removes it.</p>
+      <p>The daily pizza is the same for everyone and changes at midnight.</p>
+    </details>
+  </main>
+  <script src="generator.js"></script>
+  <script src="pizza.js"></script>
+</body>
+</html>
