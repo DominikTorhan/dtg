@@ -51,7 +51,7 @@
 <body>
   <main>
     <div class="topbar">
-      <span><a href="../../">&larr; All games</a> <small class="version" title="Game version">v3</small></span>
+      <span><a href="../../">&larr; All games</a> <small class="version" title="Game version">v4</small></span>
       <div class="hud">
         <span>Score <b id="score">–</b></span>
         <span>Chef <b id="chef">?</b></span>
@@ -77,6 +77,7 @@
 
     <div class="actions">
       <button id="finalize" disabled>Finalize</button>
+      <button class="secondary" id="remove" hidden>Remove cut</button>
       <button class="secondary" id="undo">Undo</button>
       <button class="secondary" id="clear">Clear</button>
       <button class="secondary" id="show-chef" hidden>Show chef's cut</button>
@@ -93,7 +94,8 @@
         Make exactly the number of slices asked for, using at most the number of cuts given.
         Where cuts cross you get more slices.</p>
       <p>A topping belongs to the slice its centre sits in; the slices pull
-        slightly apart so you can see which is which. A slice with no toppings is worth 0.</p>
+        slightly apart so you can see which is which. A slice with no toppings is worth 0;
+        a tiny empty sliver where cuts almost meet doesn't count as a slice.</p>
       <p>When you're happy, press <b>Finalize</b>. That locks your cut and scores it:
         the smallest slice as a percentage of the biggest one, so 100% means every
         slice is worth exactly the same. Then you can see the chef's score and cut,

@@ -11,7 +11,7 @@
   const statusEl = $("status"), slicesEl = $("slices");
   const scoreEl = $("score"), chefEl = $("chef");
   const newBtn = $("new"), shareBtn = $("share"), chefBtn = $("show-chef"), shareBox = $("share-box");
-  const finalizeBtn = $("finalize"), undoBtn = $("undo"), clearBtn = $("clear");
+  const finalizeBtn = $("finalize"), undoBtn = $("undo"), clearBtn = $("clear"), removeBtn = $("remove");
 
   function load(k) { try { return JSON.parse(localStorage.getItem(PREFIX + k)); } catch { return null; } }
   function save(k, v) { try { localStorage.setItem(PREFIX + k, JSON.stringify(v)); } catch { /* ignore */ } }
@@ -94,6 +94,8 @@
     finalizeBtn.hidden = !!done;
     finalizeBtn.disabled = !valid;
     undoBtn.hidden = clearBtn.hidden = !!done;
+    removeBtn.hidden = !!done || !cuts[selected];
+    removeBtn.textContent = cuts[selected] ? `Remove cut ${selected + 1}` : "Remove cut";
     chefBtn.hidden = !done || !chef;
     chefBtn.textContent = showChef ? "Hide chef's cut" : "Show chef's cut";
     shareBtn.hidden = !done;
@@ -374,6 +376,7 @@
     ctx.lineJoin = "round";
     if (cuts.length) {
       for (const [m, s] of slices) {
+        if (!result.counted.has(m)) continue; // a sliver, not a slice
         const v = result.byMask.get(m) || 0;
         const x = size / 2 + (s.cx + s.ox) * R, y = size / 2 + (s.cy + s.oy) * R;
         ctx.lineWidth = 4;
@@ -488,7 +491,7 @@
   canvas.addEventListener("keydown", (e) => {
     if (done) return;
     const n = Number(e.key);
-    if (n >= 1 && n <= cuts.length) { selected = n - 1; draw(); e.preventDefault(); return; }
+    if (n >= 1 && n <= cuts.length) { selected = n - 1; update(); e.preventDefault(); return; }
     if (e.key === "Enter") {
       if (cuts.length < puzzle.cuts) {
         remember();
@@ -535,6 +538,14 @@
   undoBtn.addEventListener("click", () => {
     if (done || !history.length) return;
     cuts = JSON.parse(history.pop());
+    selected = cuts.length - 1;
+    update();
+  });
+  // Remove the cut that was last drawn, moved or picked (the highlighted one).
+  removeBtn.addEventListener("click", () => {
+    if (done || !cuts[selected]) return;
+    remember();
+    cuts.splice(selected, 1);
     selected = cuts.length - 1;
     update();
   });

@@ -114,10 +114,10 @@ var PizzaGen = (() => {
     return inside(d.a) !== inside(d.b);
   }
 
-  // Slices are the regions the cuts make. A topping belongs to the slice its
-  // centre is in. Lines in general position cut a disk into
-  // 1 + cuts + crossings pieces; pieces with no topping are worth 0.
-  function evaluate(puzzle, cuts) {
+  // Fast count for the solver. Lines in general position cut a disk into
+  // 1 + cuts + crossings pieces; pieces with no topping are worth 0. It counts
+  // near-invisible slivers too, which only ever hurts the solver's score.
+  function quickEvaluate(puzzle, cuts) {
     let crossings = 0;
     for (let i = 0; i < cuts.length; i++)
       for (let j = i + 1; j < cuts.length; j++) if (crosses(cuts[i], cuts[j])) crossings++;
@@ -139,6 +139,67 @@ var PizzaGen = (() => {
     };
   }
 
+  // An empty piece smaller than this (in pizza radii squared; the whole pizza
+  // is pi) is a sliver where cuts nearly meet, not a slice anyone would eat.
+  const MIN_AREA = 0.012;
+  const DISK = Array.from({ length: 180 }, (_, i) => [Math.cos(i * Math.PI / 90), Math.sin(i * Math.PI / 90)]);
+
+  // Area of every region the cuts make, by clipping the disk to each side
+  // of each cut. Keyed by the same mask as masker().
+  function regionAreas(cuts) {
+    const lines = cuts.map((cut) => {
+      const [px, py, qx, qy] = endpoints(cut);
+      const nx = -(qy - py), ny = qx - px;
+      return [nx, ny, nx * px + ny * py];
+    });
+    const out = new Map();
+    for (let m = 0; m < 1 << cuts.length; m++) {
+      let poly = DISK;
+      for (let i = 0; i < lines.length && poly.length; i++) {
+        const [nx, ny, k] = lines[i], sgn = (m >> i) & 1 ? 1 : -1;
+        const f = (p) => sgn * (nx * p[0] + ny * p[1] - k);
+        const next = [];
+        for (let j = 0; j < poly.length; j++) {
+          const a = poly[j], b = poly[(j + 1) % poly.length], fa = f(a), fb = f(b);
+          if (fa >= 0) next.push(a);
+          if ((fa >= 0) !== (fb >= 0)) {
+            const t = fa / (fa - fb);
+            next.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+          }
+        }
+        poly = next;
+      }
+      let area = 0;
+      for (let j = 0; j < poly.length; j++) {
+        const a = poly[j], b = poly[(j + 1) % poly.length];
+        area += a[0] * b[1] - b[0] * a[1];
+      }
+      if (poly.length >= 3 && Math.abs(area) / 2 > 1e-9) out.set(m, Math.abs(area) / 2);
+    }
+    return out;
+  }
+
+  // Slices are the regions the cuts make. A topping belongs to the slice its
+  // centre is in. A region counts as a slice if it has a topping or is big
+  // enough to see; an empty slice is worth 0. counted = the masks that count.
+  function evaluate(puzzle, cuts) {
+    const mask = masker(cuts);
+    const byMask = new Map();
+    for (const it of puzzle.items) {
+      const m = mask(it.x, it.y);
+      byMask.set(m, (byMask.get(m) || 0) + TOPPINGS[it.type].value);
+    }
+    const counted = new Set(byMask.keys());
+    for (const [m, area] of regionAreas(cuts)) if (area >= MIN_AREA) counted.add(m);
+    const values = [...counted].map((m) => byMask.get(m) || 0);
+    const min = Math.min(...values), max = Math.max(...values);
+    return {
+      pieces: counted.size, byMask, counted, values,
+      min, max,
+      fairness: max > 0 ? min / max : 0,
+    };
+  }
+
   // Fairness as a whole percent; only a truly even split shows 100.
   function percent(r) {
     if (r.min === r.max && r.max > 0) return 100;
@@ -148,7 +209,7 @@ var PizzaGen = (() => {
   // Objective for the solver: right number of slices first, then fairness,
   // with spread as a tie-breaker so the search has a slope to follow.
   function objective(puzzle, cuts) {
-    const r = evaluate(puzzle, cuts);
+    const r = quickEvaluate(puzzle, cuts);
     if (r.pieces !== puzzle.slices) return { score: -1 - Math.abs(r.pieces - puzzle.slices), r };
     const fair = puzzle.total / puzzle.slices;
     let dev = 0;
