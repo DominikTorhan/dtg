@@ -18,6 +18,7 @@
     .legend li { display: flex; align-items: center; gap: 4px; }
     .legend canvas { width: 26px; height: 26px; }
     .legend b { color: var(--fg); }
+    .legend b.neg { color: var(--danger); }
 
     .board { position: relative; width: 100%; max-width: 520px; margin: 0 auto; }
     #pizza {
@@ -51,7 +52,7 @@
 <body>
   <main>
     <div class="topbar">
-      <span><a href="../../">&larr; All games</a> <small class="version" title="Game version">v4</small></span>
+      <span><a href="../../">&larr; All games</a> <small class="version" title="Game version">v5</small></span>
       <div class="hud">
         <span>Score <b id="score">–</b></span>
         <span>Chef <b id="chef">?</b></span>
@@ -89,7 +90,10 @@
     <details>
       <summary>How to play</summary>
       <p>Your friends want slices that are worth the same. Each topping has a value:
-        pepperoni 5, mushroom 3, olive 2, basil 1. The toppings are not spread evenly.</p>
+        pepperoni 5, mushroom 3, olive 2, basil 1. Some pizzas also have pineapple (6)
+        or chicken (4). And once in a while a fly (−2) or a cockroach (−5) lands on
+        the pizza and drags its slice's value down. The toppings are not spread evenly;
+        the list above the pizza shows what's on today's.</p>
       <p>Drag across the pizza to make a straight cut; it runs all the way through.
         Make exactly the number of slices asked for, using at most the number of cuts given.
         Where cuts cross you get more slices.</p>

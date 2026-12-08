@@ -5,13 +5,22 @@
 // A cut is a straight line across the whole pizza, stored as the two angles
 // where it meets the crust: { a, b } in radians.
 var PizzaGen = (() => {
-  // Value per topping type. Index = topping type.
+  // Value per topping type. Index = topping type. The first four are on every
+  // pizza; pineapple and chicken only on some; the fly and the cockroach
+  // (negative: nobody wants that slice) only on a rare few.
   const TOPPINGS = [
     { name: "Pepperoni", value: 5, r: 0.075 },
     { name: "Mushroom", value: 3, r: 0.06 },
     { name: "Olive", value: 2, r: 0.04 },
     { name: "Basil", value: 1, r: 0.05 },
+    { name: "Pineapple", value: 6, r: 0.06 },
+    { name: "Chicken", value: 4, r: 0.065 },
+    { name: "Fly", value: -2, r: 0.055 },
+    { name: "Cockroach", value: -5, r: 0.07 },
   ];
+  const PINEAPPLE = 4, CHICKEN = 5, FLY = 6, COCKROACH = 7;
+  const OPTIONAL_CHANCE = 0.4; // each of pineapple and chicken
+  const BUG_CHANCE = 0.15;     // fly and/or cockroach
 
   // [cuts, slices] the daily puzzle can ask for.
   const SETUPS = [[2, 3], [2, 4], [3, 4], [3, 5], [3, 6], [3, 6], [4, 5], [4, 6]];
@@ -42,6 +51,30 @@ var PizzaGen = (() => {
     return [r * Math.cos(t), r * Math.sin(t)];
   }
 
+  // Put count toppings of one type on the pizza, clumped around one or two
+  // centres, without overlapping what is already there.
+  function place(rnd, items, type, count) {
+    const { r } = TOPPINGS[type];
+    const centres = [];
+    const nc = 1 + Math.floor(rnd() * 2);
+    for (let c = 0; c < nc; c++) centres.push({ p: inDisk(rnd, 0.65), s: 0.12 + rnd() * 0.18 });
+    let placed = 0, tries = 0;
+    while (placed < count && tries++ < 4000) {
+      let x, y;
+      if (rnd() < 0.2) [x, y] = inDisk(rnd, 0.86 - r);
+      else {
+        const c = centres[Math.floor(rnd() * centres.length)];
+        x = c.p[0] + gauss(rnd) * c.s;
+        y = c.p[1] + gauss(rnd) * c.s;
+      }
+      if (Math.hypot(x, y) > 0.86 - r) continue;
+      const gap = tries > 3000 ? 0.75 : 0.95; // loosen if the pizza is crowded
+      if (items.some((o) => Math.hypot(o.x - x, o.y - y) < (r + TOPPINGS[o.type].r) * gap)) continue;
+      items.push({ type, x, y, rot: rnd() * Math.PI * 2 });
+      placed++;
+    }
+  }
+
   // Toppings come in clumps: each type gets one or two cluster centres and
   // most of its pieces land near them, so the pizza is never evenly covered.
   function generate(seed) {
@@ -50,27 +83,18 @@ var PizzaGen = (() => {
     const counts = [7 + Math.floor(rnd() * 5), 7 + Math.floor(rnd() * 5), 10 + Math.floor(rnd() * 7), 8 + Math.floor(rnd() * 6)];
     const items = [];
 
-    counts.forEach((count, type) => {
-      const { r } = TOPPINGS[type];
-      const centres = [];
-      const nc = 1 + Math.floor(rnd() * 2);
-      for (let c = 0; c < nc; c++) centres.push({ p: inDisk(rnd, 0.65), s: 0.12 + rnd() * 0.18 });
-      let placed = 0, tries = 0;
-      while (placed < count && tries++ < 4000) {
-        let x, y;
-        if (rnd() < 0.2) [x, y] = inDisk(rnd, 0.86 - r);
-        else {
-          const c = centres[Math.floor(rnd() * centres.length)];
-          x = c.p[0] + gauss(rnd) * c.s;
-          y = c.p[1] + gauss(rnd) * c.s;
-        }
-        if (Math.hypot(x, y) > 0.86 - r) continue;
-        const gap = tries > 3000 ? 0.75 : 0.95; // loosen if the pizza is crowded
-        if (items.some((o) => Math.hypot(o.x - x, o.y - y) < (r + TOPPINGS[o.type].r) * gap)) continue;
-        items.push({ type, x, y, rot: rnd() * Math.PI * 2 });
-        placed++;
-      }
-    });
+    counts.forEach((count, type) => place(rnd, items, type, count));
+
+    // Extras draw from their own stream, so the base toppings (and every
+    // pizza made before extras existed) stay exactly where they were.
+    const xr = mulberry32(hashString(seed + "/extras"));
+    if (xr() < OPTIONAL_CHANCE) place(xr, items, PINEAPPLE, 5 + Math.floor(xr() * 4));
+    if (xr() < OPTIONAL_CHANCE) place(xr, items, CHICKEN, 5 + Math.floor(xr() * 4));
+    if (xr() < BUG_CHANCE) {
+      const roll = xr(); // flies, a cockroach, or both
+      if (roll < 0.7) place(xr, items, FLY, 1 + Math.floor(xr() * 3));
+      if (roll >= 0.4) place(xr, items, COCKROACH, 1 + Math.floor(xr() * 2));
+    }
 
     // Melted-cheese blotches, purely decorative.
     const cheese = [];
@@ -80,7 +104,8 @@ var PizzaGen = (() => {
     }
 
     const total = items.reduce((s, it) => s + TOPPINGS[it.type].value, 0);
-    return { seed, cuts, slices, items, cheese, total };
+    const types = [...new Set(items.map((it) => it.type))].sort((a, b) => a - b);
+    return { seed, cuts, slices, items, cheese, total, types };
   }
 
   function endpoints(cut) {
@@ -203,7 +228,7 @@ var PizzaGen = (() => {
   // Fairness as a whole percent; only a truly even split shows 100.
   function percent(r) {
     if (r.min === r.max && r.max > 0) return 100;
-    return Math.min(99, Math.floor(r.fairness * 100));
+    return Math.max(0, Math.min(99, Math.floor(r.fairness * 100)));
   }
 
   // Objective for the solver: right number of slices first, then fairness,

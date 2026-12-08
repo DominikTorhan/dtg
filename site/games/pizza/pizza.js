@@ -37,9 +37,10 @@
     }
     save("prefs", prefs);
     puzzle = generate(seed);
-    done = load("done/" + seed);
+    renderLegend();
+    done = load("v2/done/" + seed);
     if (!done || !Array.isArray(done.cuts) || typeof done.pct !== "number") done = null;
-    const saved = done ? done.cuts : load("cuts/" + seed);
+    const saved = done ? done.cuts : load("v2/cuts/" + seed);
     cuts = Array.isArray(saved) ? saved.filter((c) => c && isFinite(c.a) && isFinite(c.b)).slice(0, puzzle.cuts) : [];
     history = [];
     selected = cuts.length - 1;
@@ -58,11 +59,11 @@
 
     // The chef's search takes a moment; let the pizza paint first.
     const forSeed = seed;
-    const cached = load("chef/" + seed);
+    const cached = load("v2/chef/" + seed);
     setTimeout(() => {
       if (forSeed !== seed) return;
       chef = cached && Array.isArray(cached.cuts) ? cached : solveChef(puzzle);
-      save("chef/" + seed, chef);
+      save("v2/chef/" + seed, chef);
       update();
     }, 30);
   }
@@ -86,7 +87,7 @@
   function update() {
     result = evaluate(puzzle, cuts);
     const valid = cuts.length > 0 && result.pieces === puzzle.slices;
-    if (!done) save("cuts/" + seed, cuts);
+    if (!done) save("v2/cuts/" + seed, cuts);
 
     // The score and the chef stay hidden until the cut is final.
     scoreEl.textContent = done ? done.pct + "%" : "–";
@@ -270,7 +271,7 @@
       c.lineWidth = r * 0.15;
       c.strokeStyle = "#5a5650";
       c.stroke();
-    } else { // basil leaf
+    } else if (type === 3) { // basil leaf
       c.beginPath();
       c.ellipse(0, 0, r, r * 0.5, 0, 0, TAU);
       c.fillStyle = "#2f8a3a";
@@ -280,6 +281,80 @@
       c.lineWidth = r * 0.1;
       c.strokeStyle = "#1c5a24";
       c.stroke();
+    } else if (type === 4) { // pineapple chunk: a wedge of a ring
+      c.beginPath();
+      c.arc(-r * 0.9, 0, r * 1.8, -0.5, 0.5);
+      c.arc(-r * 0.9, 0, r * 0.7, 0.55, -0.55, true);
+      c.closePath();
+      c.fillStyle = "#f6d548";
+      c.fill();
+      c.lineWidth = r * 0.12;
+      c.strokeStyle = "#c99b1c";
+      c.stroke();
+      c.beginPath();
+      for (const t of [-0.25, 0, 0.25]) {
+        c.moveTo(-r * 0.9 + Math.cos(t) * r * 0.85, Math.sin(t) * r * 0.85);
+        c.lineTo(-r * 0.9 + Math.cos(t) * r * 1.65, Math.sin(t) * r * 1.65);
+      }
+      c.lineWidth = r * 0.07;
+      c.strokeStyle = "#e3b62a";
+      c.stroke();
+    } else if (type === 5) { // grilled chicken piece
+      c.beginPath();
+      c.moveTo(-r, -r * 0.35);
+      c.quadraticCurveTo(-r * 0.6, -r * 0.85, r * 0.3, -r * 0.7);
+      c.quadraticCurveTo(r * 1.05, -r * 0.5, r * 0.9, r * 0.2);
+      c.quadraticCurveTo(r * 0.75, r * 0.85, -r * 0.1, r * 0.7);
+      c.quadraticCurveTo(-r * 1.05, r * 0.55, -r, -r * 0.35);
+      c.closePath();
+      c.fillStyle = "#e7c793";
+      c.fill();
+      c.lineWidth = r * 0.1;
+      c.strokeStyle = "#a9773f";
+      c.stroke();
+      c.beginPath();
+      for (const gx of [-0.45, 0, 0.45]) { c.moveTo((gx - 0.2) * r, -r * 0.55); c.lineTo((gx + 0.2) * r, r * 0.55); }
+      c.lineWidth = r * 0.14;
+      c.strokeStyle = "#8a5a2b";
+      c.stroke();
+    } else if (type === 6) { // fly
+      c.fillStyle = "rgba(215, 235, 255, 0.8)";
+      c.strokeStyle = "rgba(60, 70, 90, 0.9)";
+      c.lineWidth = r * 0.06;
+      for (const sgn of [-1, 1]) {
+        c.beginPath();
+        c.ellipse(-r * 0.15, sgn * r * 0.45, r * 0.55, r * 0.3, sgn * 0.5, 0, TAU);
+        c.fill();
+        c.stroke();
+      }
+      c.beginPath();
+      c.ellipse(-r * 0.1, 0, r * 0.6, r * 0.32, 0, 0, TAU);
+      c.fillStyle = "#151515";
+      c.fill();
+      circle(c, r * 0.55, 0, r * 0.25, "#151515");
+      circle(c, r * 0.65, -r * 0.14, r * 0.12, "#a3201b");
+      circle(c, r * 0.65, r * 0.14, r * 0.12, "#a3201b");
+    } else { // cockroach
+      c.strokeStyle = "#2b160b";
+      c.lineWidth = r * 0.07;
+      c.beginPath();
+      for (const lx of [-0.35, 0, 0.35]) for (const sgn of [-1, 1]) {
+        c.moveTo(lx * r, 0);
+        c.lineTo((lx - 0.2) * r, sgn * r * 0.75);
+      }
+      c.moveTo(r * 0.75, -r * 0.1); c.quadraticCurveTo(r * 1.2, -r * 0.3, r * 1.3, -r * 0.8);
+      c.moveTo(r * 0.75, r * 0.1); c.quadraticCurveTo(r * 1.2, r * 0.3, r * 1.3, r * 0.8);
+      c.stroke();
+      c.beginPath();
+      c.ellipse(-r * 0.1, 0, r * 0.8, r * 0.42, 0, 0, TAU);
+      c.fillStyle = "#6b3517";
+      c.fill();
+      c.beginPath();
+      c.moveTo(-r * 0.9, 0); c.lineTo(r * 0.55, 0);
+      c.lineWidth = r * 0.06;
+      c.strokeStyle = "#3d1d0c";
+      c.stroke();
+      circle(c, r * 0.72, 0, r * 0.22, "#4a250f");
     }
     c.restore();
   }
@@ -531,7 +606,7 @@
   finalizeBtn.addEventListener("click", () => {
     if (done || !cuts.length || result.pieces !== puzzle.slices) return;
     done = { cuts: cuts.map((c) => ({ ...c })), pct: percent(result) };
-    save("done/" + seed, done);
+    save("v2/done/" + seed, done);
     selected = -1;
     update();
   });
@@ -595,7 +670,15 @@
 
   // ---------- legend ----------
 
-  TOPPINGS.forEach((t, type) => {
+  // Only the toppings on this pizza.
+  function renderLegend() {
+    const ul = $("legend");
+    ul.innerHTML = "";
+    for (const type of puzzle.types) legendItem(ul, type);
+  }
+
+  function legendItem(ul, type) {
+    const t = TOPPINGS[type];
     const li = document.createElement("li");
     const c = document.createElement("canvas");
     const px = 26 * (window.devicePixelRatio || 1);
@@ -607,9 +690,10 @@
     li.append(c, `${t.name} `);
     const b = document.createElement("b");
     b.textContent = t.value;
+    if (t.value < 0) { b.className = "neg"; li.title = "Negative: it lowers the slice's value"; }
     li.append(b);
-    $("legend").appendChild(li);
-  });
+    ul.appendChild(li);
+  }
 
   new ResizeObserver(resize).observe(canvas);
   start();
