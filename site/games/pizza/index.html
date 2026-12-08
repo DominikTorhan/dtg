@@ -36,6 +36,9 @@
     .slices li.max { background: var(--accent-2); color: #0b0d10; }
     .slices li.even { background: var(--accent); color: #0b0d10; }
 
+    .helper { text-align: center; margin: 10px 0 0; color: var(--muted); }
+    .helper b { color: var(--fg); font-variant-numeric: tabular-nums; }
+    button:disabled { opacity: 0.45; cursor: default; filter: none; }
     .status { text-align: center; min-height: 1.5em; margin: 10px 0 0; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
     .actions button.secondary { background: var(--panel); color: var(--fg); }
@@ -50,9 +53,8 @@
     <div class="topbar">
       <a href="../../">&larr; All games</a>
       <div class="hud">
-        <span>Fair <b id="score">–</b></span>
-        <span>Best <b id="best">–</b></span>
-        <span>Chef <b id="chef">…</b></span>
+        <span>Score <b id="score">–</b></span>
+        <span>Chef <b id="chef">?</b></span>
       </div>
     </div>
 
@@ -69,10 +71,12 @@
     <div class="board">
       <canvas id="pizza" tabindex="0" aria-label="Pizza. Drag across it to cut."></canvas>
     </div>
+    <p class="helper">Total <b id="total">–</b> · fair share <b id="each">–</b> per slice</p>
     <ul class="slices" id="slices" aria-label="Slice values"></ul>
     <p class="status" id="status" aria-live="polite"></p>
 
     <div class="actions">
+      <button id="finalize" disabled>Finalize</button>
       <button class="secondary" id="undo">Undo</button>
       <button class="secondary" id="clear">Clear</button>
       <button class="secondary" id="show-chef" hidden>Show chef's cut</button>
@@ -90,8 +94,10 @@
         Where cuts cross you get more slices.</p>
       <p>A topping belongs to the slice its centre sits in; the slices pull
         slightly apart so you can see which is which. A slice with no toppings is worth 0.</p>
-      <p><b>Fair</b> is the smallest slice as a percentage of the biggest one. 100% means
-        every slice is worth exactly the same. Try to match or beat the chef.</p>
+      <p>When you're happy, press <b>Finalize</b>. That locks your cut and scores it:
+        the smallest slice as a percentage of the biggest one, so 100% means every
+        slice is worth exactly the same. Then you can see the chef's score and cut,
+        and share your result. Each pizza can be finalized once.</p>
       <p>Fine-tune a cut by dragging the numbered handles on its ends around the crust.
         Keyboard: <kbd>Enter</kbd> adds a cut, <kbd>1</kbd>–<kbd>4</kbd> pick one,
         <kbd>←</kbd> <kbd>→</kbd> turn it, <kbd>↑</kbd> <kbd>↓</kbd> slide it

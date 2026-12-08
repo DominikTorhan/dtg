@@ -9,14 +9,16 @@
   const $ = (id) => document.getElementById(id);
   const canvas = $("pizza"), ctx = canvas.getContext("2d");
   const statusEl = $("status"), slicesEl = $("slices");
-  const scoreEl = $("score"), bestEl = $("best"), chefEl = $("chef");
+  const scoreEl = $("score"), chefEl = $("chef");
   const newBtn = $("new"), shareBtn = $("share"), chefBtn = $("show-chef"), shareBox = $("share-box");
+  const finalizeBtn = $("finalize"), undoBtn = $("undo"), clearBtn = $("clear");
 
   function load(k) { try { return JSON.parse(localStorage.getItem(PREFIX + k)); } catch { return null; } }
   function save(k, v) { try { localStorage.setItem(PREFIX + k, JSON.stringify(v)); } catch { /* ignore */ } }
 
   let prefs = load("prefs") || { mode: "daily", randomSeed: null };
   let puzzle, seed, cuts, history, selected, chef, showChef, result;
+  let done; // { cuts, pct } once the player has finalized this pizza
   let size = 0, R = 0, dpr = 1;
   let drag = null; // { kind: "new", from, to } | { kind: "handle", cut, end }
 
@@ -35,7 +37,9 @@
     }
     save("prefs", prefs);
     puzzle = generate(seed);
-    const saved = load("cuts/" + seed);
+    done = load("done/" + seed);
+    if (!done || !Array.isArray(done.cuts) || typeof done.pct !== "number") done = null;
+    const saved = done ? done.cuts : load("cuts/" + seed);
     cuts = Array.isArray(saved) ? saved.filter((c) => c && isFinite(c.a) && isFinite(c.b)).slice(0, puzzle.cuts) : [];
     history = [];
     selected = cuts.length - 1;
@@ -44,6 +48,9 @@
     shareBox.hidden = true;
     $("goal-slices").textContent = puzzle.slices;
     $("goal-cuts").textContent = puzzle.cuts;
+    const each = puzzle.total / puzzle.slices;
+    $("total").textContent = puzzle.total;
+    $("each").textContent = Number.isInteger(each) ? each : each.toFixed(1);
     document.querySelectorAll("#mode button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === prefs.mode)));
     newBtn.hidden = prefs.mode !== "random";
     chefEl.textContent = "…";
@@ -79,25 +86,35 @@
   function update() {
     result = evaluate(puzzle, cuts);
     const valid = cuts.length > 0 && result.pieces === puzzle.slices;
-    const pct = valid ? percent(result) : null;
-    const best = load("best/" + seed);
-    if (valid && (best === null || pct > best)) save("best/" + seed, pct);
-    save("cuts/" + seed, cuts);
+    if (!done) save("cuts/" + seed, cuts);
 
-    scoreEl.textContent = pct === null ? "–" : pct + "%";
-    const b = load("best/" + seed);
-    bestEl.textContent = b === null ? "–" : b + "%";
-    chefEl.textContent = chef ? chef.percent + "%" : "…";
-    chefBtn.hidden = !chef || cuts.length < puzzle.cuts && !valid;
+    // The score and the chef stay hidden until the cut is final.
+    scoreEl.textContent = done ? done.pct + "%" : "–";
+    chefEl.textContent = !done ? "?" : chef ? chef.percent + "%" : "…";
+    finalizeBtn.hidden = !!done;
+    finalizeBtn.disabled = !valid;
+    undoBtn.hidden = clearBtn.hidden = !!done;
+    chefBtn.hidden = !done || !chef;
     chefBtn.textContent = showChef ? "Hide chef's cut" : "Show chef's cut";
-    shareBtn.hidden = !valid;
+    shareBtn.hidden = !done;
+    canvas.style.cursor = done ? "default" : "";
 
     renderSlices(valid);
-    statusEl.textContent = statusText(valid, pct);
+    statusEl.textContent = statusText(valid);
     draw();
   }
 
-  function statusText(valid, pct) {
+  function statusText(valid) {
+    if (done) {
+      const pct = done.pct;
+      let s = result.min === result.max
+        ? `Perfectly fair: every slice is worth ${result.min}! Score ${pct}%.`
+        : `Slices from ${result.min} to ${result.max}. Score ${pct}%.`;
+      if (!chef) return s + " The chef is still cutting…";
+      if (pct > chef.percent) return s + ` You beat the chef (${chef.percent}%)!`;
+      if (pct === chef.percent) return s + " As good as the chef.";
+      return s + ` The chef got ${chef.percent}%.`;
+    }
     const left = puzzle.cuts - cuts.length;
     if (!cuts.length) return `Drag across the pizza to cut it into ${puzzle.slices} fair slices.`;
     if (!valid) {
@@ -105,14 +122,9 @@
       const more = left ? ` ${left} cut${left > 1 ? "s" : ""} left.` : " Drag a handle to move a cut, or Undo.";
       return `That's ${n} slice${n > 1 ? "s" : ""}; you need ${puzzle.slices}.` + more;
     }
-    let s = result.min === result.max
-      ? `Perfectly fair: every slice is worth ${result.min}!`
-      : `Slices from ${result.min} to ${result.max}. Fair ${pct}%.`;
-    if (chef) {
-      if (pct > chef.percent) s += " You beat the chef!";
-      else if (pct === chef.percent) s += " As good as the chef.";
-    }
-    return s;
+    return result.min === result.max
+      ? `Every slice is worth ${result.min}. Press Finalize to lock it in.`
+      : `Slices from ${result.min} to ${result.max}. Keep adjusting, or Finalize.`;
   }
 
   function renderSlices(valid) {
@@ -396,7 +408,7 @@
   }
 
   canvas.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || done) return;
     const p = toUnit(e);
     const h = hitHandle(p);
     try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic or stale pointer */ }
@@ -455,6 +467,7 @@
   canvas.addEventListener("pointercancel", () => { drag = null; draw(); });
 
   canvas.addEventListener("keydown", (e) => {
+    if (done) return;
     const n = Number(e.key);
     if (n >= 1 && n <= cuts.length) { selected = n - 1; draw(); e.preventDefault(); return; }
     if (e.key === "Enter") {
@@ -493,14 +506,21 @@
 
   // ---------- buttons ----------
 
-  $("undo").addEventListener("click", () => {
-    if (!history.length) return;
+  finalizeBtn.addEventListener("click", () => {
+    if (done || !cuts.length || result.pieces !== puzzle.slices) return;
+    done = { cuts: cuts.map((c) => ({ ...c })), pct: percent(result) };
+    save("done/" + seed, done);
+    selected = -1;
+    update();
+  });
+  undoBtn.addEventListener("click", () => {
+    if (done || !history.length) return;
     cuts = JSON.parse(history.pop());
     selected = cuts.length - 1;
     update();
   });
-  $("clear").addEventListener("click", () => {
-    if (!cuts.length) return;
+  clearBtn.addEventListener("click", () => {
+    if (done || !cuts.length) return;
     remember();
     cuts = [];
     selected = -1;
@@ -516,7 +536,7 @@
   });
 
   function shareText() {
-    const pct = percent(result);
+    const pct = done.pct;
     const fair = puzzle.total / puzzle.slices;
     const squares = [...result.values].sort((a, b) => b - a).map((v) => {
       const off = Math.abs(v - fair) / fair;
@@ -525,7 +545,7 @@
     return [
       `Cut the Pizza 🍕 ${prefs.mode === "daily" ? today() : "random"}`,
       `${puzzle.slices} slices · ${cuts.length} cuts`,
-      `Fair ${pct}%` + (chef ? ` (chef ${chef.percent}%)` : ""),
+      `Score ${pct}%` + (chef ? ` · chef ${chef.percent}%` : ""),
       squares,
     ].join("\n");
   }
