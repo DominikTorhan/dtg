@@ -109,10 +109,11 @@
       }
     }
 
-    // The score and the chef stay hidden until the cut is final. In Random
-    // mode the player may reopen a finalized pizza; the chef stays revealed.
+    // The chef stays hidden until the cut is final. In Random mode the player
+    // may reopen a finalized pizza; the chef stays revealed.
     const shown = done || seen;
-    scoreEl.textContent = shown ? shown.pct + "%" : "–";
+    // Score: the final one once finalized, else the live score of the current cut.
+    scoreEl.textContent = done ? done.pct + "%" : valid ? percent(result) + "%" : "–";
     chefEl.textContent = !shown ? "?" : chef ? chef.percent + "%" : "…";
     finalizeBtn.hidden = !!done;
     finalizeBtn.disabled = !valid;
