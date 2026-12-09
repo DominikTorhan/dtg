@@ -11,7 +11,7 @@
   const statusEl = $("status"), slicesEl = $("slices");
   const scoreEl = $("score"), chefEl = $("chef");
   const newBtn = $("new"), shareBtn = $("share"), chefBtn = $("show-chef"), shareBox = $("share-box");
-  const editBtn = $("edit-again");
+  const editBtn = $("edit-again"), bestBtn = $("best");
   const finalizeBtn = $("finalize"), undoBtn = $("undo"), clearBtn = $("clear"), removeBtn = $("remove");
 
   function load(k) { try { return JSON.parse(localStorage.getItem(PREFIX + k)); } catch { return null; } }
@@ -24,6 +24,7 @@
   let puzzle, seed, cuts, history, selected, chef, showChef, result;
   let done; // { cuts, pct } while this pizza is finalized
   let seen; // { pct } once it has been finalized at least once: chef revealed
+  let best; // { cuts, pct } the highest-scoring finalized cut of this pizza
   let size = 0, R = 0, dpr = 1;
   let drag = null; // { kind: "new", from, to } | { kind: "handle", cut, end }
 
@@ -48,6 +49,8 @@
     if (!done || !Array.isArray(done.cuts) || typeof done.pct !== "number") done = null;
     seen = load("v2/seen/" + seed);
     if (!seen || typeof seen.pct !== "number") seen = done ? { pct: done.pct } : null;
+    best = load("v2/best/" + seed);
+    if (!best || !Array.isArray(best.cuts) || typeof best.pct !== "number") best = done ? { cuts: done.cuts.map((c) => ({ ...c })), pct: done.pct } : null;
     const saved = done ? done.cuts : load("v2/cuts/" + seed);
     cuts = Array.isArray(saved) ? saved.filter((c) => c && isFinite(c.a) && isFinite(c.b)).slice(0, puzzle.cuts) : [];
     history = [];
@@ -110,6 +113,8 @@
     removeBtn.textContent = cuts[selected] ? `Remove cut ${selected + 1}` : "Remove cut";
     chefBtn.hidden = !shown || !chef;
     editBtn.hidden = !done || prefs.mode !== "random";
+    bestBtn.hidden = !!done || !best || sameCuts(cuts, best.cuts);
+    bestBtn.textContent = best ? `Back to high score (${best.pct}%)` : "Back to high score";
     chefBtn.textContent = showChef ? "Hide chef's cut" : "Show chef's cut";
     shareBtn.hidden = !done;
     canvas.style.cursor = done ? "default" : "";
@@ -117,6 +122,10 @@
     renderSlices(valid);
     statusEl.textContent = statusText(valid);
     draw();
+  }
+
+  function sameCuts(x, y) {
+    return x.length === y.length && x.every((c, i) => c.a === y[i].a && c.b === y[i].b);
   }
 
   function statusText(valid) {
@@ -621,6 +630,10 @@
     seen = { pct: done.pct };
     save("v2/done/" + seed, done);
     save("v2/seen/" + seed, seen);
+    if (!best || done.pct > best.pct) {
+      best = { cuts: done.cuts.map((c) => ({ ...c })), pct: done.pct };
+      save("v2/best/" + seed, best);
+    }
     selected = -1;
     update();
   });
@@ -654,6 +667,14 @@
     history = [];
     selected = cuts.length - 1;
     shareBox.hidden = true;
+    update();
+  });
+  // Put back the cuts of the best finalized score (Undo can return from it).
+  bestBtn.addEventListener("click", () => {
+    if (done || !best) return;
+    remember();
+    cuts = best.cuts.map((c) => ({ ...c }));
+    selected = cuts.length - 1;
     update();
   });
   newBtn.addEventListener("click", () => start(true));
