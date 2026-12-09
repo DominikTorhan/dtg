@@ -52,7 +52,7 @@
 <body>
   <main>
     <div class="topbar">
-      <span><a href="../../">&larr; All games</a> <small class="version" title="Game version">v7</small></span>
+      <span><a href="../../">&larr; All games</a> <small class="version" title="Game version">v8</small></span>
       <div class="hud">
         <span>Score <b id="score">–</b></span>
         <span>Chef <b id="chef">?</b></span>
@@ -84,10 +84,10 @@
       <button id="finalize" disabled>Finalize</button>
       <button class="secondary" id="remove" hidden>Remove cut</button>
       <button class="secondary" id="undo">Undo</button>
+      <button class="secondary" id="best" hidden>Back to best</button>
       <button class="secondary" id="clear">Clear</button>
       <button class="secondary" id="show-chef" hidden>Show chef's cut</button>
       <button class="secondary" id="edit-again" hidden>Edit again</button>
-      <button class="secondary" id="best" hidden>Back to high score</button>
       <button id="share" hidden>Share</button>
       <button id="new" hidden>New pizza</button>
     </div>
@@ -118,11 +118,12 @@
         <b>Hard</b> asks for more slices and brings pineapple, chicken and bugs much more often.</p>
       <p>The daily pizzas (one Easy, one Hard) are the same for everyone and change at
         midnight; each can be finalized once. In Random mode you can press
-        <b>Edit again</b> after finalizing to keep improving your cut, and
-        <b>Back to high score</b> puts back the cuts of your best finalized score.</p>
+        <b>Edit again</b> after finalizing to keep improving your cut.</p>
+      <p><b>Back to best</b> returns to the fairest cut you have reached so far on this pizza
+        (Undo comes back from it).</p>
     </details>
   </main>
-  <script src="generator.js?v=7"></script>
-  <script src="pizza.js?v=7"></script>
+  <script src="generator.js?v=8"></script>
+  <script src="pizza.js?v=8"></script>
 </body>
 </html>

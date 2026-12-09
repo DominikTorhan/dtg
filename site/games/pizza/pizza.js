@@ -11,7 +11,7 @@
   const statusEl = $("status"), slicesEl = $("slices");
   const scoreEl = $("score"), chefEl = $("chef");
   const newBtn = $("new"), shareBtn = $("share"), chefBtn = $("show-chef"), shareBox = $("share-box");
-  const editBtn = $("edit-again"), bestBtn = $("best");
+  const editBtn = $("edit-again"), topBtn = $("best");
   const finalizeBtn = $("finalize"), undoBtn = $("undo"), clearBtn = $("clear"), removeBtn = $("remove");
 
   function load(k) { try { return JSON.parse(localStorage.getItem(PREFIX + k)); } catch { return null; } }
@@ -24,7 +24,7 @@
   let puzzle, seed, cuts, history, selected, chef, showChef, result;
   let done; // { cuts, pct } while this pizza is finalized
   let seen; // { pct } once it has been finalized at least once: chef revealed
-  let best; // { cuts, pct } the highest-scoring finalized cut of this pizza
+  let top; // { cuts, pct, fair } the fairest valid position reached so far on this pizza
   let size = 0, R = 0, dpr = 1;
   let drag = null; // { kind: "new", from, to } | { kind: "handle", cut, end }
 
@@ -49,8 +49,8 @@
     if (!done || !Array.isArray(done.cuts) || typeof done.pct !== "number") done = null;
     seen = load("v2/seen/" + seed);
     if (!seen || typeof seen.pct !== "number") seen = done ? { pct: done.pct } : null;
-    best = load("v2/best/" + seed);
-    if (!best || !Array.isArray(best.cuts) || typeof best.pct !== "number") best = done ? { cuts: done.cuts.map((c) => ({ ...c })), pct: done.pct } : null;
+    top = load("v2/top/" + seed);
+    if (!top || !Array.isArray(top.cuts) || typeof top.pct !== "number" || typeof top.fair !== "number") top = null;
     const saved = done ? done.cuts : load("v2/cuts/" + seed);
     cuts = Array.isArray(saved) ? saved.filter((c) => c && isFinite(c.a) && isFinite(c.b)).slice(0, puzzle.cuts) : [];
     history = [];
@@ -100,6 +100,14 @@
     result = evaluate(puzzle, cuts);
     const valid = cuts.length > 0 && result.pieces === puzzle.slices;
     if (!done) save("v2/cuts/" + seed, cuts);
+    if (!done && valid) {
+      // Remember the best position so far, to come back to after trying others.
+      const pct = percent(result), fair = result.fairness;
+      if (!top || pct > top.pct || (pct === top.pct && fair > top.fair + 1e-9)) {
+        top = { cuts: cuts.map((c) => ({ ...c })), pct, fair };
+        save("v2/top/" + seed, top);
+      }
+    }
 
     // The score and the chef stay hidden until the cut is final. In Random
     // mode the player may reopen a finalized pizza; the chef stays revealed.
@@ -113,8 +121,8 @@
     removeBtn.textContent = cuts[selected] ? `Remove cut ${selected + 1}` : "Remove cut";
     chefBtn.hidden = !shown || !chef;
     editBtn.hidden = !done || prefs.mode !== "random";
-    bestBtn.hidden = !!done || !best || sameCuts(cuts, best.cuts);
-    bestBtn.textContent = best ? `Back to high score (${best.pct}%)` : "Back to high score";
+    topBtn.hidden = !!done || !top || sameCuts(cuts, top.cuts);
+    topBtn.textContent = top ? `Back to best (${top.pct}%)` : "Back to best";
     chefBtn.textContent = showChef ? "Hide chef's cut" : "Show chef's cut";
     shareBtn.hidden = !done;
     canvas.style.cursor = done ? "default" : "";
@@ -630,10 +638,6 @@
     seen = { pct: done.pct };
     save("v2/done/" + seed, done);
     save("v2/seen/" + seed, seen);
-    if (!best || done.pct > best.pct) {
-      best = { cuts: done.cuts.map((c) => ({ ...c })), pct: done.pct };
-      save("v2/best/" + seed, best);
-    }
     selected = -1;
     update();
   });
@@ -669,11 +673,11 @@
     shareBox.hidden = true;
     update();
   });
-  // Put back the cuts of the best finalized score (Undo can return from it).
-  bestBtn.addEventListener("click", () => {
-    if (done || !best) return;
+  // Return to the best position reached so far (Undo can return from it).
+  topBtn.addEventListener("click", () => {
+    if (done || !top) return;
     remember();
-    cuts = best.cuts.map((c) => ({ ...c }));
+    cuts = top.cuts.map((c) => ({ ...c }));
     selected = cuts.length - 1;
     update();
   });
